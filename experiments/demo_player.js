@@ -21,6 +21,15 @@ const kinds = new Map(), stand = new Map();
 let mag = 1, pivot = null, veiled = false;
 let overviewCenter = V(), overviewSize = [105, 68];
 let az = .03, elevation = .74, zoom = 1, topView = false, drag = null;
+// Colour looks of the page and the 3D pitch; ?look=clean|broadcast|site picks one.
+const LOOKS = {
+    clean: { sky: 0xeef1ee, apron: 0xe2e7e2, ground: 0x9fb5a5, stripes: ["#6dac7b", "#77b584"], chalk: "#ffffff", veil: [1, 1, 1], veilMix: .55 },
+    broadcast: { sky: 0xf1f2f1, apron: 0xdfe3df, ground: 0x6f8f77, stripes: ["#2f8a48", "#38964f"], chalk: "#ffffff", veil: [.04, .1, .06], veilMix: .5 },
+    site: { sky: 0xe9eef5, apron: 0xdce3ed, ground: 0x8aa0b5, stripes: ["#4f9b82", "#58a48b"], chalk: "#f4fbf8", veil: [.055, .09, .15], veilMix: .45 },
+};
+const lookName = LOOKS[new URLSearchParams(location.search).get("look")] ? new URLSearchParams(location.search).get("look") : (document.documentElement.dataset.look || "broadcast");
+const LOOK = LOOKS[lookName] || LOOKS.broadcast;
+document.documentElement.dataset.look = lookName;
 function createRenderer() {
     try {
         return new THREE.WebGLRenderer({canvas:pitch, antialias:true, preserveDrawingBuffer:true});
@@ -47,8 +56,8 @@ const renderer = createRenderer();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.autoClear = false;
 const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(), detailCamera = new THREE.OrthographicCamera();
-scene.background = new THREE.Color(0x233c32);
-scene.add(new THREE.HemisphereLight(0xffffee, 0x688578, 2.2));
+scene.background = new THREE.Color(LOOK.sky);
+scene.add(new THREE.HemisphereLight(0xffffee, LOOK.ground, 2.2));
 const light = new THREE.DirectionalLight(0xffffff, 2);
 light.position.set(-20, -30, 50);
 scene.add(light);
@@ -61,10 +70,10 @@ function groundMap() {
     ctx.translate(52.5, 34);
     ctx.scale(1, -1);
     for (let i = 0; i < 10; i++) {
-        ctx.fillStyle = i % 2 ? "#448360" : "#528e68";
+        ctx.fillStyle = LOOK.stripes[i % 2];
         ctx.fillRect(-52.5 + 10.5 * i, -34, 10.51, 68);
     }
-    ctx.strokeStyle = "#e7edd6";
+    ctx.strokeStyle = LOOK.chalk;
     ctx.lineWidth = .2;
     ctx.strokeRect(-52.4, -33.9, 104.8, 67.8);
     function line(x, y, X, Y) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X, Y); ctx.stroke(); }
@@ -75,7 +84,7 @@ function groundMap() {
         const g = s * 52.5;
         ctx.strokeRect(g, -20.16, -s * 16.5, 40.32);
         ctx.strokeRect(g, -9.16, -s * 5.5, 18.32);
-        ctx.fillStyle = "#e7edd6";
+        ctx.fillStyle = LOOK.chalk;
         ctx.fillRect(g - s * 11 - .12, -.12, .24, .24);
         ctx.save();
         ctx.beginPath();
@@ -88,7 +97,7 @@ function groundMap() {
 }
 const mask = { value: Array.from({ length: 12 }, () => new THREE.Vector2()) }, num = { value: 0 };
 const turf = new THREE.ShaderMaterial({
-    uniforms: {grass:{value:groundMap()}, poly:mask, n:num},
+    uniforms: {grass:{value:groundMap()}, poly:mask, n:num, veil:{value:new THREE.Vector3(...LOOK.veil)}, veilMix:{value:LOOK.veilMix}},
     vertexShader: `
         varying vec2 fieldPoint;
         varying vec2 texturePoint;
@@ -103,6 +112,8 @@ const turf = new THREE.ShaderMaterial({
         uniform sampler2D grass;
         uniform vec2 poly[12];
         uniform int n;
+        uniform vec3 veil;
+        uniform float veilMix;
         void main() {
             bool inside = false;
             for (int i=0; i<12; i++) {
@@ -116,18 +127,17 @@ const turf = new THREE.ShaderMaterial({
                 }
             }
             vec3 paint=texture2D(grass,texturePoint).rgb;
-            float luminance=dot(paint,vec3(.299,.587,.114));
-            vec3 faded=mix(vec3(.14,.20,.18),vec3(luminance),.48);
+            vec3 faded=mix(paint,veil,veilMix);
             gl_FragColor=vec4(inside?paint:faded,1.);
         }`
 });
-const apron = new THREE.Mesh(new THREE.PlaneGeometry(111, 74), new THREE.MeshBasicMaterial({ color: 0x1e3a30 }));
+const apron = new THREE.Mesh(new THREE.PlaneGeometry(111, 74), new THREE.MeshBasicMaterial({ color: LOOK.apron }));
 apron.position.z = -.02;
 scene.add(apron);
 scene.add(new THREE.Mesh(new THREE.PlaneGeometry(105, 68), turf));
 for (const s of [-1, 1]) {
     const x = 52.5 * s, pts = [V(x, -3.66, 0), V(x, -3.66, 2.44), V(x, 3.66, 2.44), V(x, 3.66, 0)];
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xdbe6d9 })));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: new THREE.Color(LOOK.chalk) })));
 }
 const meshes = {};
 for (const [key, geo] of Object.entries({ rod: new THREE.CylinderGeometry(1, 1, 1, 10), ball: new THREE.SphereGeometry(1, 10, 8), tip: new THREE.ConeGeometry(1, 1, 10), ring: new THREE.TorusGeometry(1, .16, 6, 28) })) {
