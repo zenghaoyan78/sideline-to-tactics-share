@@ -1,0 +1,62 @@
+# Python packages for the local console, experiments/console.py, and the pipeline it
+# runs: clip_gpu.py -> demo_scene.py -> demo_page.py. Nothing else in experiments/ is
+# covered. Versions are those of the environment the published results were made in
+# (Python 3.13, macOS on Apple Silicon), as of 2026-12-15.
+#
+# Needs Python 3.12 or newer: numpy 2.5, scipy 1.18 and networkx 3.7 no longer
+# support 3.11.
+#
+# Use install.sh rather than installing this file by hand. On Linux it also picks
+# the PyTorch build: CPU-only wheels, or, with an NVIDIA GPU, PyPI's CUDA 13 wheels
+# plus onnxruntime-gpu instead of onnxruntime. When PyTorch can see a GPU, the
+# pipeline requires ONNX Runtime's CUDA provider and stops if it is missing.
+
+# Imported by the pipeline itself
+torch==2.14.1
+torchvision==0.29.1
+# The macOS wheel includes the CoreML provider that runs the pose model on Apple GPUs.
+onnxruntime==1.32.0
+# The same OpenCV build in both. The headless flavour needs no libGL, and the
+# pipeline opens no windows.
+opencv-python==5.0.0.93 ; sys_platform == "darwin"
+opencv-python-headless==5.0.0.93 ; sys_platform != "darwin"
+numpy==2.5.1
+scipy==1.18.0
+pillow==12.3.0
+# PnLCalib's network configs
+PyYAML==6.0.3
+# Model downloads in clip_gpu.setup()
+requests==2.33.1
+# Imported at start-up (temporal_eval.py, via demo_scene.py) but not used on this
+# path. There is no Linux ARM wheel, so on Linux ARM pip builds it from source,
+# which needs CMake, SWIG and a C++ compiler.
+ezc3d==1.7.2
+
+# Imported by PnLCalib's calibration code (utils/utils_optimize.py)
+matplotlib==3.11.0
+shapely==2.2.0
+
+# Dependencies of the packages above, pinned to the same environment
+filelock==4.1.1
+typing_extensions==4.15.0
+sympy==1.14.0
+mpmath==1.3.0
+networkx==3.7
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+fsspec==2026.9.0
+setuptools==82.0.1
+flatbuffers==25.12.19
+packaging==26.0
+protobuf==7.36.2
+urllib3==2.6.3
+idna==3.11
+charset-normalizer==3.4.4
+certifi==2026.11.20
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.63.0
+kiwisolver==1.5.0
+pyparsing==3.3.2
+python-dateutil==2.9.0.post0
+six==1.17.0
